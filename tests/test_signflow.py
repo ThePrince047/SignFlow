@@ -8,11 +8,48 @@ import numpy as np
 
 from signflow.alphabet import Alphabet, Hold, encode
 from signflow.camera import Camera
+from signflow.live import LiveSigns
 from signflow.vision import ROOT, distinct_hand
 from signflow.words import Vocabulary, features
 
 
 class RecognitionTests(unittest.TestCase):
+    def test_live_separates_signs_after_rest(self):
+        hand = np.full((1, 21, 3), 0.4)
+        rest = np.full((1, 21, 3), 0.9)
+        live = LiveSigns()
+        frames = (
+            [hand] * 6 + [rest] * 2 + [hand] * 5 + [rest] * 6 + [hand] * 8 + [rest] * 6
+        )
+        clips = [
+            clip
+            for i, frame in enumerate(frames)
+            if (clip := live.update(frame, i / 10))
+        ]
+        self.assertEqual([len(clip) for clip in clips], [11, 8])
+
+    def test_live_timeout_requires_release(self):
+        hand = np.full((1, 21, 3), 0.5)
+        live = LiveSigns()
+        clips = [live.update(hand, i / 10) for i in range(110)]
+        self.assertEqual(sum(clip is not None for clip in clips), 1)
+        self.assertIsNone(live.update([], 11.5))
+        self.assertFalse(live.waiting)
+
+    def test_guide_matches_vocabulary(self):
+        from signflow.guide import DIALOGUES, EXAMPLES, GREETINGS
+
+        with TemporaryDirectory() as folder:
+            words = Vocabulary(Path(folder) / "personal.npz")
+            self.assertEqual(
+                set(words.all_labels), set(GREETINGS) | set(words.examples)
+            )
+            for label in GREETINGS:
+                self.assertTrue((EXAMPLES / f"{label}.mp4").is_file())
+            for dialogue in DIALOGUES.values():
+                for _, sign in dialogue:
+                    self.assertIn(sign, words.all_labels)
+
     def test_recovery_rejects_duplicate_palm(self):
         model = Alphabet(ROOT / "signflow/letters.npz")
         first, second = model.example("A")

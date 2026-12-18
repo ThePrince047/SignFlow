@@ -18,48 +18,13 @@ if __name__ == "__main__":
 from PIL import Image, ImageTk
 
 from .alphabet import Alphabet, Hold
-from .camera import EDGES, Camera
+from .camera import Camera
 from .gestures import gesture
+from .guide import Guide
+from .live import LiveSigns
+from .ui import BG, INK, MINT, MUTED, PANEL, SURFACE, button, label
 from .vision import ROOT
 from .words import Vocabulary
-
-BG = "#101723"
-PANEL = "#1a2637"
-INK = "#f3f7ff"
-MUTED = "#acbfd5"
-MINT = "#6de6bb"
-SURFACE = "#2b3d54"
-
-
-def label(parent, text, size=11, color=INK, **kwargs):
-    return tk.Label(
-        parent,
-        text=text,
-        font=("Segoe UI", size, "bold" if size > 11 else "normal"),
-        bg=parent["bg"],
-        fg=color,
-        anchor="w",
-        justify="left",
-        **kwargs,
-    )
-
-
-def button(parent, text, command, primary=False):
-    return tk.Button(
-        parent,
-        text=text,
-        command=command,
-        font=("Segoe UI", 10, "bold"),
-        relief="flat",
-        bd=0,
-        padx=12,
-        pady=8,
-        cursor="hand2",
-        bg=MINT if primary else SURFACE,
-        fg=BG if primary else INK,
-        activebackground="#bcf7df",
-        activeforeground=BG,
-    )
 
 
 class App(tk.Tk):
@@ -68,13 +33,14 @@ class App(tk.Tk):
         self.title("Signflow  |  Indian Sign Language")
         self.configure(bg=BG, padx=22, pady=18)
         self.index = index
+        self.learning = None
         self.camera = None
         self.alphabet = Alphabet(Path(__file__).with_name("letters.npz"))
         self.words = Vocabulary(ROOT / "personal.npz")
         self.frames = []
         self.recording = False
         self.hold = Hold()
-        self.mode = "Letters"
+        self.mode = "Live"
         self.last_time = None
         header = tk.Frame(self, bg=BG)
         header.pack(fill="x", pady=(0, 16))
@@ -84,6 +50,7 @@ class App(tk.Tk):
         )
         self.toggle = button(header, "Start camera", self.switch)
         self.toggle.pack(side="right")
+        button(header, "Learn signs", self.guide).pack(side="right", padx=10)
         body = tk.Frame(self, bg=BG)
         body.pack(fill="both", expand=True)
         left = tk.Frame(body, bg=BG)
@@ -109,7 +76,7 @@ class App(tk.Tk):
         modes = tk.Frame(side, bg=PANEL)
         modes.pack(fill="x")
         self.tabs = {}
-        for name in ("Letters", "Greetings", "Gestures"):
+        for name in ("Live", "Letters", "Greetings", "Gestures"):
             tab = button(modes, name, lambda m=name: self.select(m))
             tab.pack(side="left", expand=True, fill="x", padx=2)
             self.tabs[name] = tab
@@ -161,7 +128,7 @@ class App(tk.Tk):
             [
                 ("Copy", self.copy_text),
                 ("Save text", self.save),
-                ("Sign list", self.guide),
+                ("Learn", self.guide),
             ],
         ]:
             row = tk.Frame(side, bg=PANEL)
@@ -170,7 +137,7 @@ class App(tk.Tk):
                 button(row, name, action).pack(
                     side="left", expand=True, fill="x", padx=2
                 )
-        self.select("Letters")
+        self.select("Live")
         self.bind(
             "<F2>",
             lambda e: (
@@ -183,7 +150,9 @@ class App(tk.Tk):
         self.after(30, self.tick)
 
     def select(self, mode):
+        self.target = ""
         self.mode = mode
+        self.live = LiveSigns()
         self.reset_hold()
         self.recording = False
         self.frames = []
@@ -194,7 +163,12 @@ class App(tk.Tk):
             )
         for widget in (self.pause, self.pair_check, self.record_button, self.teach):
             widget.pack_forget()
-        if mode == "Letters":
+        if mode == "Live":
+            self.tip.config(
+                text="Raise your hands to sign. Lower them for half a second between signs. Learn signs shows each motion."
+            )
+            self.teach.pack(fill="x")
+        elif mode == "Letters":
             self.tip.config(
                 text="Hold a letter for 0.75 s. Lower both hands briefly to repeat it. F2 pauses typing."
             )
@@ -219,6 +193,7 @@ class App(tk.Tk):
             self.recording = False
             self.record_button.config(text="Record sign")
             return
+        self.live = LiveSigns()
         self.camera = Camera(self.index)
         self.camera.start()
         self.toggle.config(text="Stop camera")
@@ -261,10 +236,15 @@ class App(tk.Tk):
             self.status.config(
                 text=f"Camera {self.index}     •     {len(hands)} hands detected     •     Local processing"
             )
-            if self.mode == "Letters":
+            if self.mode == "Live":
+                self.read_live(hands, now)
+            elif self.mode == "Letters":
                 self.read_letter(hands, now)
             elif self.mode == "Gestures":
-                self.result.config(text=" / ".join(map(gesture, hands)) or "—")
+                poses = list(map(gesture, hands))
+                self.result.config(text=" / ".join(poses) or "—")
+                if self.target in poses:
+                    self.feedback(self.target)
             elif self.recording:
                 self.frames.append(hands)
                 elapsed = now - self.started
@@ -273,6 +253,16 @@ class App(tk.Tk):
                     self.capture()
         finally:
             self.after(25, self.tick)
+
+    def read_live(self, hands, now):
+        frames = self.live.update(hands, now)
+        if frames is not None:
+            self.frames = frames
+            self.translate()
+        elif self.live.start is not None:
+            self.result.config(text="Signing…")
+        elif self.result["text"] == "Signing…":
+            self.result.config(text="Try again")
 
     def read_letter(self, hands, now):
         if len(hands) == 2:
@@ -289,7 +279,11 @@ class App(tk.Tk):
             display = sign or ("Uncertain" if len(hands) else "—")
         self.result.config(text=display)
         if not self.paused:
-            self.append(self.hold.update(sign, now))
+            letter = self.hold.update(sign, now)
+            if self.target and letter:
+                self.feedback(letter)
+            elif not self.target:
+                self.append(letter)
 
     def capture(self):
         if not self.camera or self.camera.latest is None:
@@ -303,11 +297,19 @@ class App(tk.Tk):
             return
         self.recording = False
         self.record_button.config(text="Record sign")
+        self.translate()
+
+    def translate(self):
         try:
-            sign = self.words.predict(self.frames)
+            sign = self.words.predict(
+                self.frames, greetings_only=self.mode == "Greetings"
+            )
         except ValueError:
             sign = ""
         self.result.config(text=sign or "Try again")
+        if self.target:
+            self.feedback(sign)
+            return
         if sign:
             prefix = (
                 " "
@@ -364,43 +366,30 @@ class App(tk.Tk):
                 messagebox.showerror("Save failed", str(exc))
 
     def guide(self):
-        import string
+        if self.learning is None or not self.learning.winfo_exists():
+            self.learning = Guide(self)
+        self.learning.deiconify()
+        self.learning.lift()
+        return self.learning
 
-        window = tk.Toplevel(self, bg=BG, padx=18, pady=16)
-        window.title("ISL reference")
-        label(window, "Fingerspelling  /  reference poses", 15, MINT).pack(anchor="w")
-        grid = tk.Frame(window, bg=BG)
-        grid.pack(pady=10)
-        canvas = tk.Canvas(
-            window, width=450, height=230, bg=PANEL, highlightthickness=0
+    def feedback(self, sign):
+        message = "Matched" if sign == self.target else "Try again"
+        self.tip.config(
+            text=f"{message}  •  Practicing {self.target}. Select a mode to exit practice."
         )
-        canvas.pack()
 
-        def show(letter):
-            canvas.delete("all")
-            points = self.alphabet.example(letter)[:, :, :2] * [1, 0.75]
-            low = points.min(axis=(0, 1))
-            high = points.max(axis=(0, 1))
-            points = (points - (low + high) / 2) * min(
-                [370, 190] / (high - low + 0.001)
-            ) + [225, 115]
-            canvas.create_text(
-                28, 28, text=letter, fill=INK, font=("Segoe UI", 20, "bold")
-            )
-            for hand, color in zip(points, (MINT, "#fbbd79")):
-                for a, b in EDGES:
-                    canvas.create_line(*hand[a], *hand[b], width=3, fill=color)
-                for x, y in hand:
-                    canvas.create_oval(x - 3, y - 3, x + 3, y + 3, fill=INK, outline="")
-
-        for i, letter in enumerate(string.ascii_uppercase):
-            key = button(grid, letter, lambda value=letter: show(value))
-            key.config(width=2, padx=5)
-            key.grid(row=i // 13, column=i % 13, padx=1, pady=1)
-        show("A")
-        names = sorted(set(self.words.labels) | set(self.words.personal))
-        label(window, "Isolated signs", 13).pack(anchor="w", pady=(14, 4))
-        label(window, "  •  ".join(names), 10, MUTED, wraplength=450).pack(anchor="w")
+    def practice(self, mode, target):
+        self.select(mode)
+        self.target = target
+        self.tip.config(
+            text=f"Practicing {target}. Lower your hands after signing. Select a mode to exit practice."
+        )
+        if mode == "Letters" and self.paused:
+            self.pause_letters()
+        if self.learning is not None and self.learning.winfo_exists():
+            self.learning.withdraw()
+        if self.camera is None:
+            self.switch()
 
     def close(self):
         if self.camera:

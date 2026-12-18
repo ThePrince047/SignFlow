@@ -20,7 +20,24 @@ class DesktopTest(unittest.TestCase):
         app = App(0)
         app.withdraw()
         self.addCleanup(app.close)
-        app.guide()
+        guide = app.guide()
+        guide.withdraw()
+        for category in guide.categories:
+            guide.category(category)
+            for index in range(guide.items.size()):
+                guide.items.selection_clear(0, "end")
+                guide.items.selection_set(index)
+                guide.choose()
+                if category == "Greetings":
+                    self.assertEqual(guide.position, 1)
+                    guide.toggle()
+                    self.assertIsNone(guide.timer)
+                    guide.restart()
+                if category == "Conversation":
+                    guide.advance()
+                if category == "Everyday":
+                    self.assertEqual(guide.position, 1)
+        guide.destroy()
         tracker = Tracker(live=True)
         self.addCleanup(tracker.close)
         cap = cv2.VideoCapture(os.environ["SIGNFLOW_VIDEO"])
@@ -48,6 +65,14 @@ class DesktopTest(unittest.TestCase):
                     break
             self.assertGreaterEqual(sum(bool(len(h)) for h in app.frames), 5)
             app.capture()
+            app.practice("Live", "Hello")
+            original = app.text.get("1.0", "end-1c")
+            with patch.object(app.words, "predict", return_value="Hello"):
+                for t in range(10):
+                    app.read_live(app.alphabet.example("L"), t * 0.1)
+                app.read_live([], 1.4)
+            self.assertIn("Matched", app.tip["text"])
+            self.assertEqual(app.text.get("1.0", "end-1c"), original)
             app.select("Letters")
             app.pair_check.invoke()
             app.text.delete("1.0", "end")

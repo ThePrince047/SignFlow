@@ -49,6 +49,10 @@ class Vocabulary:
         with np.load(Path(__file__).with_name("greetings.npz")) as data:
             self.samples = data["samples"]
             self.labels = data["labels"]
+        with np.load(Path(__file__).with_name("everyday.npz")) as data:
+            self.all_samples = np.concatenate((self.samples, data["samples"]))
+            self.all_labels = np.concatenate((self.labels, data["labels"]))
+            self.examples = dict(zip(data["names"].tolist(), data["examples"]))
         self.personal = {}
         if self.path.exists():
             with np.load(self.path) as data:
@@ -65,9 +69,9 @@ class Vocabulary:
         temp.replace(self.path)
         self.personal = updated
 
-    def predict(self, frames):
-        samples = self.samples
-        labels = self.labels
+    def predict(self, frames, *, greetings_only=False):
+        samples = self.samples if greetings_only else self.all_samples
+        labels = self.labels if greetings_only else self.all_labels
         if self.personal:
             samples = np.concatenate((samples, list(self.personal.values())))
             labels = np.concatenate((labels, list(self.personal)))
