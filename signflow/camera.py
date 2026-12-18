@@ -62,13 +62,18 @@ class Camera(Thread):
                 raise RuntimeError(
                     "Camera unavailable. Check permissions or try --camera 1."
                 )
+            cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
+            cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
             while not self.stop.is_set():
                 ok, frame = cap.read()
                 if not ok:
                     raise RuntimeError("Camera disconnected. Reconnect and retry.")
                 h, w = frame.shape[:2]
-                frame = cv2.resize(cv2.flip(frame, 1), (640, round(h * 640 / w)))
-                hands, names = tracker.detect(frame)
+                frame = cv2.flip(frame, 1)
+                sample = (
+                    cv2.resize(frame, (640, round(h * 640 / w))) if w > 640 else frame
+                )
+                hands, names = tracker.detect(sample)
                 overlay(frame, hands, names)
                 self.latest = (
                     monotonic(),

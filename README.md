@@ -1,5 +1,9 @@
 # Signflow
 
+**Website** • See [HOSTING.md](HOSTING.md) for the browser version, local preview and HTTPS deployment. Upload only the generated `signflow-site` folder.
+
+**Desktop camera** • Press F11 or double-click the video to enter or leave full screen. Esc exits. Fill view uses the available area and can crop the edges. Choose **Show full frame** to see everything the camera captures.
+
 A Python desktop app for **Indian Sign Language (ISL)** fingerspelling and isolated greetings. Track up to two hands in a mirrored camera view, compose text, and teach the app custom signs.
 
 Live mode translates 24 isolated ISL signs into English text. Letters mode supports 26 held poses. Leave a short pause between signs. The app cannot interpret continuous ISL grammar or facial expressions. Check the editable transcript before sharing it.

@@ -15,7 +15,7 @@ if __name__ == "__main__":
     runpy.run_path(str(root / "main.py"), run_name="__main__")
     raise SystemExit
 
-from PIL import Image, ImageTk
+from PIL import Image, ImageOps, ImageTk
 
 from .alphabet import Alphabet, Hold
 from .camera import Camera
@@ -45,12 +45,17 @@ class App(tk.Tk):
         header = tk.Frame(self, bg=BG)
         header.pack(fill="x", pady=(0, 16))
         label(header, "Signflow", 22, MINT).pack(side="left")
-        label(header, "Indian Sign Language   /   Live transcription", 11, MUTED).pack(
-            side="left", padx=18
-        )
+        self.fill_view = True
+        self.fullscreen = False
+        self.header = header
         self.toggle = button(header, "Start camera", self.switch)
         self.toggle.pack(side="right")
         button(header, "Learn signs", self.guide).pack(side="right", padx=10)
+        self.fit_button = button(header, "Show full frame", self.toggle_fit)
+        self.fit_button.pack(side="right")
+        button(header, "Full screen  F11", self.toggle_fullscreen).pack(
+            side="right", padx=10
+        )
         body = tk.Frame(self, bg=BG)
         body.pack(fill="both", expand=True)
         left = tk.Frame(body, bg=BG)
@@ -59,6 +64,12 @@ class App(tk.Tk):
             left, width=640, height=460, bg="#080e17", highlightthickness=0
         )
         self.preview.pack(fill="both", expand=True)
+        self.preview.bind("<Double-Button-1>", self.toggle_fullscreen)
+        self.preview.bind("<Configure>", self.resize_preview)
+        self.bind("<F11>", self.toggle_fullscreen)
+        self.bind(
+            "<Escape>", lambda event: self.fullscreen and self.toggle_fullscreen()
+        )
         self.picture = self.preview.create_image(320, 230)
         self.notice = self.preview.create_text(
             320,
@@ -72,7 +83,10 @@ class App(tk.Tk):
         self.status = label(left, "Camera off", 11, MUTED)
         self.status.pack(fill="x", pady=(10, 0))
         side = tk.Frame(body, bg=PANEL, padx=18, pady=16)
-        side.pack(side="right", fill="y", padx=(16, 0))
+        self.sidebar = side
+        self.body = body
+        self.left = left
+        side.pack(before=left, side="right", fill="y", padx=(16, 0))
         modes = tk.Frame(side, bg=PANEL)
         modes.pack(fill="x")
         self.tabs = {}
@@ -148,6 +162,31 @@ class App(tk.Tk):
         )
         self.protocol("WM_DELETE_WINDOW", self.close)
         self.after(30, self.tick)
+
+    def resize_preview(self, event):
+        self.preview.coords(self.notice, event.width // 2, event.height // 2)
+        self.preview.itemconfig(self.notice, width=max(1, event.width - 32))
+
+    def toggle_fit(self):
+        self.fill_view = not self.fill_view
+        self.fit_button.config(
+            text="Show full frame" if self.fill_view else "Fill view"
+        )
+
+    def toggle_fullscreen(self, event=None):
+        self.fullscreen = not self.fullscreen
+        self.attributes("-fullscreen", self.fullscreen)
+        if self.fullscreen:
+            self.sidebar.pack_forget()
+            self.header.pack_forget()
+            self.configure(padx=0, pady=0)
+            self.status.config(text="Esc to exit full screen")
+        else:
+            self.configure(padx=22, pady=18)
+            self.header.pack(before=self.body, fill="x", pady=(0, 16))
+            self.sidebar.pack(before=self.left, side="right", fill="y", padx=(16, 0))
+            if self.camera is None:
+                self.status.config(text="Camera off")
 
     def select(self, mode):
         self.target = ""
@@ -228,13 +267,21 @@ class App(tk.Tk):
             self.last_time = now
             w, h = self.preview.winfo_width(), self.preview.winfo_height()
             image = Image.fromarray(rgb)
-            image.thumbnail((w, h))
+            resize = ImageOps.fit if self.fill_view else ImageOps.contain
+            image = resize(
+                image, (max(2, w), max(2, h)), method=Image.Resampling.BILINEAR
+            )
             self.photo = ImageTk.PhotoImage(image)
             self.preview.coords(self.picture, w // 2, h // 2)
             self.preview.itemconfig(self.picture, image=self.photo)
             self.preview.itemconfig(self.notice, text="")
             self.status.config(
                 text=f"Camera {self.index}     •     {len(hands)} hands detected     •     Local processing"
+                + (
+                    f"     •     {self.result['text']}     •     Esc to exit"
+                    if self.fullscreen
+                    else ""
+                )
             )
             if self.mode == "Live":
                 self.read_live(hands, now)

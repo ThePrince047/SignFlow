@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Signflow · Indian Sign Language</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header>
+      <strong
+        ><svg
+          width="32"
+          height="32"
+          viewBox="0 0 32 32"
+          fill="none"
+          stroke="currentColor"
+          stroke-linecap="round"
+          stroke-width="3"
+        >
+          <path d="M3 16v3m6-10v15m7-20v24m7-20v13m6-9v4" /></svg
+        >Signflow</strong
+      ><span>Indian Sign Language</span><button id="learn">Learn signs</button
+      ><button id="start" class="accent" disabled>Start camera</button>
+    </header>
+    <main>
+      <section id="stage">
+        <video id="camera" autoplay playsinline muted></video
+        ><canvas id="overlay"></canvas>
+        <div id="welcome">
+          <svg
+            width="62"
+            height="62"
+            viewBox="0 0 48 48"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.3"
+            stroke-linejoin="round"
+          >
+            <rect x="4" y="12" width="27" height="24" rx="6" />
+            <path d="M31 21l13-7v20l-13-7Z" />
+          </svg>
+          <h1>Ready to sign?</h1>
+          <p>
+            Start your camera and keep your hands in view.<br />Video stays on
+            this device.
+          </p>
+        </div>
+        <div id="top">
+          <span id="status" role="status">Loading signs…</span
+          ><button id="fit">Show full frame</button
+          ><button id="expand" aria-label="Full screen" title="Full screen">
+            <svg
+              width="21"
+              height="21"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6" />
+            </svg>
+          </button>
+        </div>
+        <output id="result" aria-live="polite"></output>
+      </section>
+      <aside>
+        <nav>
+          <button aria-pressed="true" id="live">Live signs</button
+          ><button aria-pressed="false" id="letters">Letters</button>
+        </nav>
+        <p id="tip">
+          Perform one sign, then lower your hands for half a second. Try Hello
+          or Thank you.
+        </p>
+        <label id="two" hidden
+          ><input type="checkbox" id="pair" /> Two hands only</label
+        >
+        <div class="line">
+          <h2>Transcript</h2>
+          <button id="pause">Pause</button>
+        </div>
+        <textarea
+          id="text"
+          aria-label="Transcript"
+          placeholder="Your signs will appear here…"
+          spellcheck="false"
+        ></textarea>
+        <div class="line">
+          <button id="space">Space</button><button id="back">Backspace</button
+          ><button id="clear">Clear</button>
+        </div>
+        <div class="line">
+          <button id="copy" class="accent">Copy text</button
+          ><button id="save">Save .txt</button>
+        </div>
+      </aside>
+    </main>
+    <footer>
+      24 isolated signs · 26 letters
+      <button id="about">Sources &amp; limitations</button>
+    </footer>
+    <dialog id="guide">
+      <div class="line">
+        <h2>Learn signs</h2>
+        <button id="close">Close</button>
+      </div>
+      <select id="choice" aria-label="Choose a sign"></select>
+      <video id="demo" muted controls playsinline loop></video
+      ><canvas id="diagram" width="480" height="270"></canvas>
+      <p id="help"></p>
+      <div class="line">
+        <button id="slow">Half speed</button
+        ><button id="try" class="accent">Use this mode</button>
+      </div>
+    </dialog>
+    <dialog id="credits">
+      <form method="dialog"><button>Close</button></form>
+      <h2>About Signflow</h2>
+      <p>
+        Signflow recognizes isolated signs and held letter poses. Pause between
+        signs and check the transcript. Regional variants, occlusion and camera
+        framing can cause errors. Continuous ISL grammar is outside this model’s
+        scope.
+      </p>
+      <p>
+        Signflow uses
+        <a
+          href="https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker"
+          >MediaPipe</a
+        >
+        and the
+        <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache 2.0</a>
+        vision runtime.
+      </p>
+      <p>
+        Greeting clips and templates from
+        <a href="https://huggingface.co/datasets/ai4bharat/INCLUDE">INCLUDE</a>,
+        Sridhar, Ganesan, Kumar and Khapra (2020), via
+        <a
+          href="https://www.kaggle.com/datasets/manojkumarcs28/indian-sign-language-greetings-video-dataset"
+          >manojkumarcs28</a
+        >. Everyday motion templates and diagrams derived from
+        <a href="https://data.mendeley.com/datasets/y8vg69brn2/1"
+          >Gurav, Jadhav, Gandhi, Khatri and Tiwaskar (2022)</a
+        >. Both under
+        <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
+      </p>
+      <p>
+        Normalized letter samples and poses adapted from
+        <a
+          href="https://www.kaggle.com/datasets/eraakash/indian-sign-language-hand-landmarks-dataset"
+          >eraakash</a
+        >
+        under
+        <a href="https://creativecommons.org/licenses/by-sa/4.0/"
+          >CC BY-SA 4.0</a
+        >.
+      </p>
+    </dialog>
+    <script type="module" src="./app.mjs"></script>
+  </body>
+</html>

@@ -20,6 +20,13 @@ class DesktopTest(unittest.TestCase):
         app = App(0)
         app.withdraw()
         self.addCleanup(app.close)
+        app.toggle_fullscreen()
+        self.assertFalse(app.sidebar.winfo_manager())
+        app.toggle_fullscreen()
+        self.assertEqual(app.sidebar.winfo_manager(), "pack")
+        app.toggle_fit()
+        self.assertFalse(app.fill_view)
+        app.toggle_fit()
         guide = app.guide()
         guide.withdraw()
         for category in guide.categories:
