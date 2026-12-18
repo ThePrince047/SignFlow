@@ -28,6 +28,8 @@ If the preview fails, close other camera apps, check Windows camera permissions 
 
 Frame your upper body in even light. Keep wrists and fingertips visible. Use **Sign list** for approximate landmark diagrams and the active vocabulary.
 
+For two-hand letters such as **A**, select **Two hands only** in Letters. Start with your palms apart until you see two boxes, then bring them together to form the letter. Keep both wrists visible. If a box disappears, separate your hands briefly to let tracking recover. The app skips incomplete poses in this mode. Uncheck it for C, I, L, O, U and V.
+
 | Mode | How to use it |
 | --- | --- |
 | Letters | Hold a letter steady for 0.75 seconds. Change poses for the next letter. Move both hands out of view for about half a second to repeat a letter. F2 pauses or resumes typing. |

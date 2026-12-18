@@ -8,11 +8,17 @@ import numpy as np
 
 from signflow.alphabet import Alphabet, Hold, encode
 from signflow.camera import Camera
-from signflow.vision import ROOT
+from signflow.vision import ROOT, distinct_hand
 from signflow.words import Vocabulary, features
 
 
 class RecognitionTests(unittest.TestCase):
+    def test_recovery_rejects_duplicate_palm(self):
+        model = Alphabet(ROOT / "signflow/letters.npz")
+        first, second = model.example("A")
+        self.assertFalse(distinct_hand(first, first + 0.02))
+        self.assertTrue(distinct_hand(first, second))
+
     def test_hold_release_repeat(self):
         hold = Hold()
         values = [hold.update("A", i * 0.2) for i in range(15)]

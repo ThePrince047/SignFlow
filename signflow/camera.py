@@ -53,7 +53,7 @@ class Camera(Thread):
     def run(self):
         tracker = cap = None
         try:
-            tracker = Tracker()
+            tracker = Tracker(live=True)
             if self.stop.is_set():
                 return
             self.status = "Opening camera..."

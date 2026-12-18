@@ -5,6 +5,16 @@ from pathlib import Path
 from time import monotonic
 from tkinter import filedialog, messagebox, simpledialog
 
+if __name__ == "__main__":
+    # Use the same launcher when the editor runs this file directly.
+    import runpy
+    import sys
+
+    root = Path(__file__).resolve().parent.parent
+    sys.path.insert(0, str(root))
+    runpy.run_path(str(root / "main.py"), run_name="__main__")
+    raise SystemExit
+
 from PIL import Image, ImageTk
 
 from .alphabet import Alphabet, Hold
@@ -109,9 +119,22 @@ class App(tk.Tk):
         self.tip.pack(fill="x", pady=(4, 10))
         self.controls = tk.Frame(side, bg=PANEL)
         self.controls.pack(fill="x")
-        self.record = button(self.controls, "Record sign", self.capture, True)
+        self.record_button = button(self.controls, "Record sign", self.capture, True)
         self.teach = button(self.controls, "Teach last", self.teach_last)
         self.pause = button(self.controls, "Pause typing", self.pause_letters)
+        self.pair_only = tk.BooleanVar(value=False)
+        self.pair_check = tk.Checkbutton(
+            self.controls,
+            text="Two hands only",
+            variable=self.pair_only,
+            command=self.reset_hold,
+            bg=PANEL,
+            fg=INK,
+            selectcolor=BG,
+            activebackground=PANEL,
+            activeforeground=MINT,
+            font=("Segoe UI", 10),
+        )
         self.paused = False
         label(side, "Transcript", 13).pack(fill="x", pady=(14, 6))
         self.text = tk.Text(
@@ -161,7 +184,7 @@ class App(tk.Tk):
 
     def select(self, mode):
         self.mode = mode
-        self.hold = Hold()
+        self.reset_hold()
         self.recording = False
         self.frames = []
         self.result.config(text="—")
@@ -169,13 +192,14 @@ class App(tk.Tk):
             tab.config(
                 bg=MINT if name == mode else SURFACE, fg=BG if name == mode else INK
             )
-        for widget in self.controls.winfo_children():
+        for widget in (self.pause, self.pair_check, self.record_button, self.teach):
             widget.pack_forget()
         if mode == "Letters":
             self.tip.config(
                 text="Hold a letter for 0.75 s. Lower both hands briefly to repeat it. F2 pauses typing."
             )
-            self.pause.pack(fill="x")
+            self.pause.pack(side="left", fill="x", expand=True)
+            self.pair_check.pack(side="right", padx=(6, 0))
         elif mode == "Gestures":
             self.tip.config(
                 text="Show upright hands to see common gestures. These labels stay out of your transcript."
@@ -184,8 +208,8 @@ class App(tk.Tk):
             self.tip.config(
                 text="Press F2 to start and end one sign. Use Teach last to label that recording."
             )
-            self.record.config(text="Record sign")
-            self.record.pack(side="left", expand=True, fill="x")
+            self.record_button.config(text="Record sign")
+            self.record_button.pack(side="left", expand=True, fill="x")
             self.teach.pack(side="right", padx=(6, 0))
 
     def switch(self):
@@ -193,12 +217,16 @@ class App(tk.Tk):
             self.camera.stop.set()
             self.toggle.config(state="disabled")
             self.recording = False
-            self.record.config(text="Record sign")
+            self.record_button.config(text="Record sign")
             return
         self.camera = Camera(self.index)
         self.camera.start()
         self.toggle.config(text="Stop camera")
+        self.reset_hold()
+
+    def reset_hold(self):
         self.hold = Hold()
+        self.last_pair = float("-inf")
 
     def tick(self):
         try:
@@ -213,7 +241,7 @@ class App(tk.Tk):
                 self.status.config(text="Camera off")
                 self.result.config(text="—")
                 self.recording = False
-                self.record.config(text="Record sign")
+                self.record_button.config(text="Record sign")
                 return
             packet = cam.latest
             if packet is None:
@@ -234,10 +262,7 @@ class App(tk.Tk):
                 text=f"Camera {self.index}     •     {len(hands)} hands detected     •     Local processing"
             )
             if self.mode == "Letters":
-                sign = self.alphabet.predict(hands)
-                self.result.config(text=sign or ("Uncertain" if len(hands) else "—"))
-                if not self.paused:
-                    self.append(self.hold.update(sign, now))
+                self.read_letter(hands, now)
             elif self.mode == "Gestures":
                 self.result.config(text=" / ".join(map(gesture, hands)) or "—")
             elif self.recording:
@@ -249,6 +274,23 @@ class App(tk.Tk):
         finally:
             self.after(25, self.tick)
 
+    def read_letter(self, hands, now):
+        if len(hands) == 2:
+            self.last_pair = now
+        elif now - self.last_pair < 0.22:
+            # Ignore brief tracking loss without committing a partial pose.
+            self.result.config(text="Finding hands…")
+            return
+        if self.pair_only.get() and len(hands) < 2:
+            sign = ""
+            display = "Show both hands"
+        else:
+            sign = self.alphabet.predict(hands)
+            display = sign or ("Uncertain" if len(hands) else "—")
+        self.result.config(text=display)
+        if not self.paused:
+            self.append(self.hold.update(sign, now))
+
     def capture(self):
         if not self.camera or self.camera.latest is None:
             self.result.config(text="Start camera first")
@@ -257,10 +299,10 @@ class App(tk.Tk):
             self.started = monotonic()
             self.frames = []
             self.recording = True
-            self.record.config(text="Finish sign")
+            self.record_button.config(text="Finish sign")
             return
         self.recording = False
-        self.record.config(text="Record sign")
+        self.record_button.config(text="Record sign")
         try:
             sign = self.words.predict(self.frames)
         except ValueError:
@@ -296,7 +338,7 @@ class App(tk.Tk):
 
     def pause_letters(self):
         self.paused = not self.paused
-        self.hold = Hold()
+        self.reset_hold()
         self.pause.config(text="Resume typing" if self.paused else "Pause typing")
 
     def append(self, value):
